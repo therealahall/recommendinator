@@ -185,6 +185,10 @@ onUnmounted(() => {
       Failed to load library: {{ lib.error }}
     </div>
 
+    <div v-if="lib.itemError" class="status-bar error" role="alert" style="display: block">
+      {{ lib.itemError }}
+    </div>
+
     <div aria-live="polite" aria-atomic="true">
       <div
         v-if="lib.items.length === 0 && !lib.loading && lib.searchQuery"

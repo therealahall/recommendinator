@@ -28,6 +28,9 @@ export const useLibraryStore = defineStore('library', () => {
   const hasMore = ref(true)
   const loading = ref(false)
   const error = ref('')
+  // A refused action on one card, kept off `error`: that banner says the
+  // library failed to load, which a failed open or delete is not.
+  const itemError = ref('')
 
   const typeFilter = ref('')
   const statusFilter = ref('')
@@ -243,15 +246,26 @@ export const useLibraryStore = defineStore('library', () => {
     await loadFieldWriters(dbId)
   }
 
+  function failItem(action: string, err: unknown) {
+    itemError.value = err instanceof Error ? `Could not ${action}: ${err.message}` : `Could not ${action}.`
+  }
+
   async function openEdit(dbId: number) {
+    itemError.value = ''
     try {
       await readEditing(dbId)
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to load item'
+      // Clearing a hold re-reads the open dialog, whose overlay hides the page banner.
+      if (editingItem.value?.db_id === dbId) {
+        editError.value = err instanceof Error ? err.message : 'Failed to reload the item'
+      } else {
+        failItem('open the item', err)
+      }
     }
   }
 
   function closeEdit() {
+    itemError.value = ''
     editingItem.value = null
     editSaving.value = false
     editError.value = ''
@@ -457,6 +471,7 @@ export const useLibraryStore = defineStore('library', () => {
 
   async function toggleIgnore(dbId: number, ignored: boolean) {
     const app = useAppStore()
+    itemError.value = ''
     try {
       await api.patch(`/items/${dbId}/ignore`, {
         ignored,
@@ -465,17 +480,18 @@ export const useLibraryStore = defineStore('library', () => {
 
       syncRow(dbId, { ignored })
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to update'
+      failItem('update the item', err)
     }
   }
 
   async function askDelete(dbId: number) {
+    itemError.value = ''
     try {
       deletion.value = await api.get<ItemDeletion>(`/items/${dbId}/deletion`, {
         user_id: useAppStore().currentUserId,
       })
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to load item'
+      failItem('read what deleting the item takes', err)
     }
   }
 
@@ -488,6 +504,7 @@ export const useLibraryStore = defineStore('library', () => {
     deletion.value = null
     if (deleting.has(dbId)) return
     deleting.add(dbId)
+    itemError.value = ''
     try {
       const gone = await api.delete<ItemDeletion>(`/items/${dbId}`, {
         user_id: useAppStore().currentUserId,
@@ -501,7 +518,7 @@ export const useLibraryStore = defineStore('library', () => {
       // The count drops on every delete, so a same-title repeat is still a change the live region reads.
       announcement.value = `Deleted “${gone.title}”. ${loadedCount.value}.`
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to delete'
+      failItem('delete the item', err)
     } finally {
       deleting.delete(dbId)
     }
@@ -529,6 +546,7 @@ export const useLibraryStore = defineStore('library', () => {
     hasMore,
     loading,
     error,
+    itemError,
     typeFilter,
     statusFilter,
     enrichmentFilter,

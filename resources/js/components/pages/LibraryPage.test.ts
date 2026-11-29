@@ -51,7 +51,7 @@ function mountPage(
     },
   })
   const lib = useLibraryStore()
-  Object.assign(lib, { items: [], loading: false, searchQuery: '', searchAnnouncement: '', error: '', ...overrides })
+  Object.assign(lib, { items: [], loading: false, searchQuery: '', searchAnnouncement: '', error: '', itemError: '', ...overrides })
   return { wrapper, lib }
 }
 
@@ -150,6 +150,19 @@ describe('LibraryPage search behaviour', () => {
 
     expect(wrapper.text()).not.toContain('Failed to load library')
     expect(wrapper.findComponent(EditModal).props('saveError')).toBe(refusal)
+  })
+
+  // Catches the issue: an item that would not open was bannered as the library failing to load.
+  it('alerts that the item could not be opened, apart from the load banner', async () => {
+    const { wrapper } = mountPage({
+      itemError: 'Could not open the item: Could not reach the server.',
+    })
+    await wrapper.vm.$nextTick()
+
+    const alerts = wrapper.findAll('[role="alert"]')
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0].text()).toBe('Could not open the item: Could not reach the server.')
+    expect(wrapper.text()).not.toContain('Failed to load library')
   })
 
   it('clears a field hold and reloads what the dialog shows', async () => {

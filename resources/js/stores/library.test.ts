@@ -400,7 +400,7 @@ describe('useLibraryStore', () => {
     await Promise.all([first, store.deleteItem(3)])
 
     expect(mockDelete).toHaveBeenCalledTimes(1)
-    expect(store.error).toBe('')
+    expect(store.itemError).toBe('')
   })
 
   // A cleared-then-reset region repaints in one task, so screen readers heard the second delete as no change.
@@ -448,8 +448,64 @@ describe('useLibraryStore', () => {
     await store.deleteItem(3)
 
     expect(store.announcement).toBe('Merged “A” into “B”.')
-    expect(store.error).toBe('Item 3 not found')
+    expect(store.itemError).toBe('Could not delete the item: Item 3 not found')
+    expect(store.error).toBe('')
     expect(store.items).toHaveLength(1)
+  })
+
+  // Catches a refused ignore or delete preview being bannered as a failed library load.
+  it.each([
+    ['toggleIgnore', 'update the item', (s: ReturnType<typeof useLibraryStore>) => s.toggleIgnore(3, true)],
+    ['askDelete', 'read what deleting the item takes', (s: ReturnType<typeof useLibraryStore>) => s.askDelete(3)],
+  ])('%s reports its failure as an item failure, not a load failure', async (_name, action, run) => {
+    mockPatch.mockRejectedValue(new Error('Item 3 not found'))
+    mockGet.mockRejectedValue(new Error('Item 3 not found'))
+    const store = useLibraryStore()
+
+    await run(store)
+
+    expect(store.itemError).toBe(`Could not ${action}: Item 3 not found`)
+    expect(store.error).toBe('')
+  })
+
+  // Catches the issue: an Edit click whose read failed showed "Failed to load library".
+  it('openEdit reports a failed read as the item failing to open, not the library failing to load', async () => {
+    mockGet.mockRejectedValue(new Error('Could not reach the server.'))
+    const store = useLibraryStore()
+
+    await store.openEdit(1)
+
+    expect(store.error).toBe('')
+    expect(store.editingItem).toBeNull()
+    expect(store.itemError).toBe('Could not open the item: Could not reach the server.')
+  })
+
+  // Catches a stale failure staying on screen above an item that did open.
+  it('openEdit clears the last failure to open once an item opens', async () => {
+    const item = { db_id: 1, title: 'Book A', content_type: 'book', status: 'unread', ignored: false }
+    mockGet.mockRejectedValueOnce(new Error('Could not reach the server.'))
+    const store = useLibraryStore()
+    await store.openEdit(1)
+
+    mockGet.mockResolvedValueOnce(item).mockResolvedValueOnce({ item_id: 1, fields: [] })
+    await store.openEdit(1)
+
+    expect(store.itemError).toBe('')
+    expect(store.editingItem).toEqual(item)
+  })
+
+  // Catches a re-read of the open dialog failing onto the page banner its overlay hides.
+  it('openEdit reports a failed re-read of the open item inside the dialog', async () => {
+    const item = { db_id: 1, title: 'Book A', content_type: 'book', status: 'unread', ignored: false }
+    mockGet.mockResolvedValueOnce(item).mockResolvedValueOnce({ item_id: 1, fields: [] })
+    const store = useLibraryStore()
+    await store.openEdit(1)
+
+    mockGet.mockRejectedValueOnce(new Error('Could not reach the server.'))
+    await store.openEdit(1)
+
+    expect(store.editError).toBe('Could not reach the server.')
+    expect(store.itemError).toBe('')
   })
 
   it('mergeInto keeps a refused merge on the picker, leaving it open to correct', async () => {
