@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
-import { useApi, ApiError } from './useApi'
+import { useApi, ApiError, ServerUnreachableError } from './useApi'
 import { jsonResponse } from '@/testing/http'
 
 describe('useApi ApiError', () => {
@@ -53,6 +53,31 @@ describe('useApi ApiError', () => {
     const err = await useApi().get('/recommendations').catch((e: unknown) => e)
 
     expect((err as ApiError).message).toBe('503 Service Unavailable')
+  })
+})
+
+describe('useApi unreachable server', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+    vi.stubGlobal('fetch', vi.fn())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  // Catches Safari's bare "Load failed" reaching a banner as the whole explanation.
+  it('says the server could not be reached when the fetch itself rejects', async () => {
+    const dropped = new TypeError('Load failed')
+    vi.mocked(fetch).mockRejectedValue(dropped)
+
+    const err = await useApi().get('/items/1').catch((e: unknown) => e)
+
+    expect(err).toBeInstanceOf(ServerUnreachableError)
+    expect((err as Error).message).toContain('Could not reach the server')
+    expect((err as Error).message).not.toContain('Load failed')
+    expect((err as ServerUnreachableError).cause).toBe(dropped)
   })
 })
 

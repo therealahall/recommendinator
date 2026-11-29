@@ -24,6 +24,15 @@ export class ApiError extends Error {
   }
 }
 
+// A fetch that got no answer rejects in the browser's own words ("Load failed",
+// "Failed to fetch"), which a banner would otherwise show as the whole reason.
+export class ServerUnreachableError extends Error {
+  constructor(public cause: unknown) {
+    super('Could not reach the server. Check that it is running, then try again.')
+    this.name = 'ServerUnreachableError'
+  }
+}
+
 async function errorFromResponse(response: Response): Promise<ApiError> {
   let body: unknown
   try {
@@ -58,13 +67,18 @@ function buildUrl(
 async function apiFetch(path: string, options: ApiOptions): Promise<Response> {
   const { params, headers, sessionSurvives401, ...fetchOptions } = options
 
-  const response = await fetch(buildUrl(path, params), {
-    ...fetchOptions,
-    headers,
-    // The session is an httpOnly cookie, so nothing here can attach it by hand
-    // and a request that omits it is anonymous.
-    credentials: 'include',
-  })
+  let response: Response
+  try {
+    response = await fetch(buildUrl(path, params), {
+      ...fetchOptions,
+      headers,
+      // The session is an httpOnly cookie, so nothing here can attach it by hand
+      // and a request that omits it is anonymous.
+      credentials: 'include',
+    })
+  } catch (err) {
+    throw new ServerUnreachableError(err)
+  }
 
   if (response.status === 401 && !sessionSurvives401) {
     // Imported here rather than at the top: the auth store sends its own calls
