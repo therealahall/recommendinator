@@ -7,7 +7,7 @@
 # =============================================================================
 # Frontend builder (Vue 3 + Vite)
 # =============================================================================
-FROM node:26-slim@sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39 AS frontend-builder
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS frontend-builder
 
 # Node dropped corepack from the distribution at 25, so pnpm installs directly.
 RUN npm install -g pnpm@9.7.0
@@ -34,7 +34,7 @@ RUN pnpm build
 # its own (dependabot.yml ignores minors so it moves only the digest), and when
 # the two disagree uv fetches its own interpreter for the venv, which the runtime
 # stage never gets: the image starts without a single dependency on sys.path.
-FROM python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170 AS builder
+FROM python:3.14-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.10.7@sha256:edd1fd89f3e5b005814cc8f777610445d7b7e3ed05361f9ddfae67bebfe8456a /uv /bin/uv
 
@@ -64,7 +64,7 @@ RUN uv sync --locked
 # =============================================================================
 # Same digest as the builder: the venv copied in below was built against that
 # interpreter and its shared libraries.
-FROM python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170 AS runtime
+FROM python:3.14-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS runtime
 
 WORKDIR /app
 
