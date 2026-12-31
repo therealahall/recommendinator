@@ -23,7 +23,7 @@ dependencies = [
     "requests>=2.31.0,<3.0.0",
     "watchfiles>=0.21.0,<2.0.0",
     "legendary-gl>=0.20.0,<1.0.0",
-    "cryptography>=50.0.0,<51.0.0",
+    "cryptography>=50.0.0,<52.0.0",
     "packaging>=23.2",
 ]
 
